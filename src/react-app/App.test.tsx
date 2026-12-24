@@ -1,8 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import App from "./App";
 
 beforeEach(() => {
+	// Recent browsers return a promise here, which must not leak into useEffect.
+	vi.spyOn(window, "scrollTo").mockImplementation(
+		() => Promise.resolve() as unknown as void,
+	);
 	// Default: API calls resolve to empty-but-valid envelopes so the Playground
 	// can mount without network errors.
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
@@ -22,9 +33,11 @@ beforeEach(() => {
 				success: true,
 				data: {
 					name: "AI Gateway Edge",
-					defaultModel: "gemini-2.5-flash",
+					defaultModel: "gemini-3.5-flash-lite",
 					maxMessageLength: 8000,
-					temperature: { min: 0, max: 2, default: 0.4 },
+					thinkingLevels: ["low"],
+					dailyBudgetUsd: 1,
+					scenarios: [],
 				},
 				error: null,
 				requestId: "t",
@@ -42,21 +55,18 @@ describe("App", () => {
 	it("renders the home hero by default", () => {
 		render(<App />);
 		expect(
-			screen.getByRole("heading", { level: 1, name: "AI Gateway Edge" }),
+			screen.getByRole("heading", { level: 1, name: /AI agent/i }),
 		).toBeInTheDocument();
 		expect(
-			screen.getByRole("link", { name: /Open the Playground/i }),
+			screen.getByRole("link", { name: /Watch it investigate/i }),
 		).toBeInTheDocument();
 	});
 
 	it("shows the global navigation", () => {
 		render(<App />);
-		expect(
-			screen.getByRole("link", { name: "Playground" }),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("link", { name: "Architecture" }),
-		).toBeInTheDocument();
+		const nav = within(screen.getByRole("navigation"));
+		for (const name of ["Agent", "Playground", "Architecture"])
+			expect(nav.getByRole("link", { name })).toBeInTheDocument();
 	});
 
 	it("renders the playground when navigated to /playground", async () => {
@@ -71,6 +81,17 @@ describe("App", () => {
 				expect.anything(),
 			),
 		);
+		window.history.pushState({}, "", "/");
+	});
+
+	it("survives navigating between pages", () => {
+		render(<App />);
+		const nav = within(screen.getByRole("navigation"));
+		fireEvent.click(nav.getByRole("link", { name: "Architecture" }));
+		fireEvent.click(nav.getByRole("link", { name: "Agent" }));
+		expect(
+			screen.getByRole("heading", { level: 1, name: "SRE agent" }),
+		).toBeInTheDocument();
 		window.history.pushState({}, "", "/");
 	});
 });

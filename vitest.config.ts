@@ -19,6 +19,14 @@ export default defineConfig({
 			},
 			{
 				extends: true,
+				resolve: {
+					alias: {
+						"cloudflare:workers": new URL(
+							"./src/worker/test/cloudflare-workers.ts",
+							import.meta.url,
+						).pathname,
+					},
+				},
 				test: {
 					name: "worker",
 					environment: "node",

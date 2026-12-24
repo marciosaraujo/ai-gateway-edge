@@ -8,6 +8,13 @@
 		"enabled": true
 	},
 	"upload_source_maps": true,
+	"vars": {
+		"DAILY_BUDGET_USD": "1"
+	},
+	"durable_objects": {
+		"bindings": [{ "name": "BUDGET", "class_name": "DailyBudget" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyBudget"] }],
 	"assets": {
 		"directory": "./dist/client",
 		"not_found_handling": "single-page-application",

@@ -1,11 +1,17 @@
-import { DEFAULT_MODEL, isAllowedModel } from "../lib/models";
-import type { ChatRequest } from "../lib/types";
+import { isAllowedModel } from "../lib/models";
+import type { ChatRequest, ThinkingLevel } from "../lib/types";
 
 export const MAX_MESSAGE_LENGTH = 8000;
 export const MAX_SYSTEM_PROMPT_LENGTH = 4000;
 export const MAX_BODY_BYTES = 32 * 1024; // 32 KB cap on the request body.
 
-export const TEMPERATURE = { min: 0, max: 2, default: 0.4 };
+// Current Gemini models ignore temperature/top_p; thinking level is the knob
+// that actually changes the output.
+export const THINKING_LEVELS = [
+	"low",
+	"medium",
+	"high",
+] as const satisfies readonly ThinkingLevel[];
 
 export type ValidationResult =
 	| { ok: true; value: ChatRequest }
@@ -66,30 +72,23 @@ export function validateChatRequest(body: unknown): ValidationResult {
 		systemPrompt = b.systemPrompt;
 	}
 
-	let temperature = TEMPERATURE.default;
-	if (b.temperature !== undefined) {
-		if (
-			typeof b.temperature !== "number" ||
-			Number.isNaN(b.temperature) ||
-			b.temperature < TEMPERATURE.min ||
-			b.temperature > TEMPERATURE.max
-		) {
-			return {
-				ok: false,
-				code: "invalid_temperature",
-				message: `temperature must be between ${TEMPERATURE.min} and ${TEMPERATURE.max}.`,
-			};
-		}
-		temperature = b.temperature;
+	const thinking = THINKING_LEVELS.find((l) => l === (b.thinking ?? "low"));
+	if (!thinking) {
+		return {
+			ok: false,
+			code: "invalid_thinking",
+			message: `thinking must be one of: ${THINKING_LEVELS.join(", ")}.`,
+		};
 	}
 
 	return {
 		ok: true,
 		value: {
-			model: b.model || DEFAULT_MODEL,
+			model: b.model,
 			message: b.message,
 			systemPrompt,
-			temperature,
+			thinking,
+			stream: b.stream === true,
 		},
 	};
 }

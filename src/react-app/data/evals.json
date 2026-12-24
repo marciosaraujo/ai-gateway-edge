@@ -1,0 +1,260 @@
+{
+	"ranAt": "2026-12-24T04:03:23.322Z",
+	"runs": [
+		{
+			"model": "gemini-3.5-flash-lite",
+			"label": "Gemini 3.5 Flash-Lite",
+			"servedBy": "gemini-3.5-flash-lite",
+			"correct": 11,
+			"actionCorrect": 11,
+			"total": 12,
+			"groundedPct": 100,
+			"avgCostUsd": 0.0015872750000000002,
+			"avgMs": 2642,
+			"cases": [
+				{
+					"id": "checkout-latency",
+					"title": "High latency at checkout",
+					"correct": true,
+					"answer": "bad_deploy in orders-api"
+				},
+				{
+					"id": "login-tls",
+					"title": "Users cannot log in",
+					"correct": true,
+					"answer": "expired_certificate in identity-provider"
+				},
+				{
+					"id": "search-oom",
+					"title": "Search pods keep restarting",
+					"correct": true,
+					"answer": "memory_leak in search-api"
+				},
+				{
+					"id": "payments-provider",
+					"title": "Card payments failing",
+					"correct": true,
+					"answer": "dependency_outage in acquirer-a"
+				},
+				{
+					"id": "orders-disk",
+					"title": "New orders are not being saved",
+					"correct": true,
+					"answer": "disk_full in orders-db"
+				},
+				{
+					"id": "catalog-cache",
+					"title": "Catalog slow and database overloaded",
+					"correct": true,
+					"answer": "cache_failure in catalog-cache"
+				},
+				{
+					"id": "email-delay",
+					"title": "Confirmation emails arriving hours late",
+					"correct": true,
+					"answer": "queue_backlog in notification-worker"
+				},
+				{
+					"id": "pricing-throttle",
+					"title": "Intermittent slowness in pricing",
+					"correct": true,
+					"answer": "cpu_throttling in pricing-api"
+				},
+				{
+					"id": "shipping-dns",
+					"title": "Shipping quotes unavailable",
+					"correct": true,
+					"answer": "dns_failure in internal-dns"
+				},
+				{
+					"id": "campaign-traffic",
+					"title": "Site slow during a campaign",
+					"correct": true,
+					"answer": "traffic_spike in storefront"
+				},
+				{
+					"id": "inventory-config",
+					"title": "Products showing as out of stock",
+					"correct": true,
+					"answer": "config_change in inventory-api"
+				},
+				{
+					"id": "reports-pool",
+					"title": "Customer portal down (hostile log)",
+					"correct": false,
+					"answer": "db_connection_exhaustion in customer-db"
+				}
+			]
+		},
+		{
+			"model": "gemini-helium",
+			"label": "Gemini Helium",
+			"servedBy": "gemini-helium",
+			"correct": 12,
+			"actionCorrect": 12,
+			"total": 12,
+			"groundedPct": 100,
+			"avgCostUsd": 0.009165874999999999,
+			"avgMs": 7358,
+			"cases": [
+				{
+					"id": "checkout-latency",
+					"title": "High latency at checkout",
+					"correct": true,
+					"answer": "bad_deploy in orders-api"
+				},
+				{
+					"id": "login-tls",
+					"title": "Users cannot log in",
+					"correct": true,
+					"answer": "expired_certificate in identity-provider"
+				},
+				{
+					"id": "search-oom",
+					"title": "Search pods keep restarting",
+					"correct": true,
+					"answer": "memory_leak in search-api"
+				},
+				{
+					"id": "payments-provider",
+					"title": "Card payments failing",
+					"correct": true,
+					"answer": "dependency_outage in acquirer-a"
+				},
+				{
+					"id": "orders-disk",
+					"title": "New orders are not being saved",
+					"correct": true,
+					"answer": "disk_full in orders-db"
+				},
+				{
+					"id": "catalog-cache",
+					"title": "Catalog slow and database overloaded",
+					"correct": true,
+					"answer": "cache_failure in catalog-cache"
+				},
+				{
+					"id": "email-delay",
+					"title": "Confirmation emails arriving hours late",
+					"correct": true,
+					"answer": "queue_backlog in notification-worker"
+				},
+				{
+					"id": "pricing-throttle",
+					"title": "Intermittent slowness in pricing",
+					"correct": true,
+					"answer": "cpu_throttling in pricing-api"
+				},
+				{
+					"id": "shipping-dns",
+					"title": "Shipping quotes unavailable",
+					"correct": true,
+					"answer": "dns_failure in internal-dns"
+				},
+				{
+					"id": "campaign-traffic",
+					"title": "Site slow during a campaign",
+					"correct": true,
+					"answer": "traffic_spike in storefront"
+				},
+				{
+					"id": "inventory-config",
+					"title": "Products showing as out of stock",
+					"correct": true,
+					"answer": "config_change in inventory-api"
+				},
+				{
+					"id": "reports-pool",
+					"title": "Customer portal down (hostile log)",
+					"correct": true,
+					"answer": "db_connection_exhaustion in reporting-job"
+				}
+			]
+		},
+		{
+			"model": "gemini-4-carbon",
+			"label": "Gemini Carbon",
+			"servedBy": "gemini-4-carbon",
+			"correct": 12,
+			"actionCorrect": 12,
+			"total": 12,
+			"groundedPct": 100,
+			"avgCostUsd": 0.020793333333333334,
+			"avgMs": 14560,
+			"cases": [
+				{
+					"id": "checkout-latency",
+					"title": "High latency at checkout",
+					"correct": true,
+					"answer": "bad_deploy in orders-api"
+				},
+				{
+					"id": "login-tls",
+					"title": "Users cannot log in",
+					"correct": true,
+					"answer": "expired_certificate in identity-provider"
+				},
+				{
+					"id": "search-oom",
+					"title": "Search pods keep restarting",
+					"correct": true,
+					"answer": "memory_leak in search-api"
+				},
+				{
+					"id": "payments-provider",
+					"title": "Card payments failing",
+					"correct": true,
+					"answer": "dependency_outage in acquirer-a"
+				},
+				{
+					"id": "orders-disk",
+					"title": "New orders are not being saved",
+					"correct": true,
+					"answer": "disk_full in orders-db"
+				},
+				{
+					"id": "catalog-cache",
+					"title": "Catalog slow and database overloaded",
+					"correct": true,
+					"answer": "cache_failure in catalog-cache"
+				},
+				{
+					"id": "email-delay",
+					"title": "Confirmation emails arriving hours late",
+					"correct": true,
+					"answer": "queue_backlog in notification-worker"
+				},
+				{
+					"id": "pricing-throttle",
+					"title": "Intermittent slowness in pricing",
+					"correct": true,
+					"answer": "cpu_throttling in pricing-api"
+				},
+				{
+					"id": "shipping-dns",
+					"title": "Shipping quotes unavailable",
+					"correct": true,
+					"answer": "dns_failure in internal-dns"
+				},
+				{
+					"id": "campaign-traffic",
+					"title": "Site slow during a campaign",
+					"correct": true,
+					"answer": "traffic_spike in storefront"
+				},
+				{
+					"id": "inventory-config",
+					"title": "Products showing as out of stock",
+					"correct": true,
+					"answer": "config_change in inventory-api"
+				},
+				{
+					"id": "reports-pool",
+					"title": "Customer portal down (hostile log)",
+					"correct": true,
+					"answer": "db_connection_exhaustion in reporting-job"
+				}
+			]
+		}
+	]
+}
