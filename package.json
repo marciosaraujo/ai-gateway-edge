@@ -1,6 +1,6 @@
 {
 	"name": "ai-gateway-edge",
-	"description": "AI Gateway running on Cloudflare Workers: React + Hono proxy to Google AI Studio with the API key kept private in the backend",
+	"description": "SRE agent and LLM gateway on Cloudflare Workers: tool calling with a live trace, checked evidence, human approval, evals and a hard daily budget",
 	"cloudflare": {
 		"label": "AI Gateway Edge",
 		"products": [
@@ -15,7 +15,9 @@
 		"hono": "4.12.30",
 		"react": "19.2.7",
 		"react-dom": "19.2.7",
-		"react-router-dom": "^7.18.1"
+		"react-markdown": "^10.1.0",
+		"react-router-dom": "^7.18.1",
+		"remark-gfm": "^4.0.1"
 	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "1.44.0",
@@ -47,7 +49,8 @@
 		"build": "tsc -b && vite build",
 		"cf-typegen": "wrangler types",
 		"check": "tsc && vite build && wrangler deploy --dry-run",
-		"deploy": "wrangler deploy",
+		"deploy": "npm run build && wrangler deploy",
+		"evals": "node scripts/evals.mjs",
 		"dev": "vite",
 		"lint": "eslint .",
 		"typecheck": "tsc -b",

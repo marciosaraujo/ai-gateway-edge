@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { agent } from "./routes/agent";
 import { chat } from "./routes/chat";
 import { config } from "./routes/config";
 import { health } from "./routes/health";
@@ -12,6 +13,7 @@ app.route("/api/health", health);
 app.route("/api/models", models);
 app.route("/api/config", config);
 app.route("/api/chat", chat);
+app.route("/api/agent", agent);
 
 // Non-API routes fall through to the static assets. With
 // not_found_handling: "single-page-application", unknown paths (e.g. deep links
@@ -19,4 +21,5 @@ app.route("/api/chat", chat);
 // direct load and refresh.
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
+export { DailyBudget } from "./services/budget";
 export default app;

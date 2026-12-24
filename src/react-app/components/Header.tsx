@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import evals from "../data/evals.json";
 
 export function Header() {
 	return (
@@ -7,12 +8,11 @@ export function Header() {
 				<NavLink to="/" className="brand">
 					<span className="brand-mark">◇</span> AI Gateway Edge
 				</NavLink>
-				<span className="brand-byline">Márcio Araújo · DevOps/SRE</span>
+				<span className="brand-byline">Márcio Araújo · SRE + AI</span>
 			</div>
-			<nav className="site-nav">
-				<NavLink to="/" end>
-					Home
-				</NavLink>
+			<nav className="site-nav" aria-label="Main">
+				<NavLink to="/agent">Agent</NavLink>
+				{evals.runs.length > 0 && <NavLink to="/evals">Evals</NavLink>}
 				<NavLink to="/playground">Playground</NavLink>
 				<NavLink to="/architecture">Architecture</NavLink>
 			</nav>

@@ -37,6 +37,5 @@ Place tests next to the file they cover. Run a single file with
 
 ## Deploying
 
-`npm run deploy` deploys to Cloudflare Workers. CI also deploys `main`
-automatically when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets
-are configured.
+`npm run deploy` builds and deploys to Cloudflare Workers. Pushes to `main` are
+deployed by the Cloudflare Git integration.
