@@ -9,6 +9,7 @@ import { ApiError, api } from "../lib/api";
 import { revealOutput } from "../lib/scroll";
 import type {
 	ChatData,
+	ChatRequest,
 	ModelInfo,
 	PublicConfig,
 	RequestRecord,
@@ -90,6 +91,15 @@ function Experiment({
 	const [text, setText] = useState("");
 	const [data, setData] = useState<ChatData | null>(null);
 
+	const [last, setLast] = useState<ChatRequest | null>(null);
+	function restore() {
+		if (!last) return;
+		setModel(last.model);
+		setThinking(last.thinking ?? "low");
+		setSystemPrompt(last.systemPrompt ?? "");
+		setMessage(last.message);
+		document.querySelector<HTMLTextAreaElement>(".chat-form textarea")?.focus();
+	}
 	const abort = useRef<AbortController | null>(null);
 	const panel = useRef<HTMLElement>(null);
 
@@ -116,6 +126,13 @@ function Experiment({
 		const controller = new AbortController();
 		abort.current = controller;
 		const started = Date.now();
+		const request = {
+			model,
+			systemPrompt: systemPrompt || undefined,
+			message,
+			thinking,
+		};
+		setLast(request);
 		setLoading(true);
 		setError(null);
 		setText("");
@@ -125,6 +142,8 @@ function Experiment({
 		const record = (r: Partial<RequestRecord>) =>
 			onRecord({
 				requestId: crypto.randomUUID(),
+				title: scenario?.title ?? "Free playground",
+				thinking,
 				model,
 				ok: false,
 				durationMs: Date.now() - started,
@@ -135,10 +154,7 @@ function Experiment({
 
 		try {
 			let finished = false;
-			const events = api.chat(
-				{ model, systemPrompt: systemPrompt || undefined, message, thinking },
-				controller.signal,
-			);
+			const events = api.chat(request, controller.signal);
 			for await (const e of events) {
 				if (e.type === "text") {
 					setText((t) => t + e.text);
@@ -146,10 +162,12 @@ function Experiment({
 					throw new ApiError(e.code, e.message, e.requestId);
 				} else {
 					finished = true;
+					setText(e.data.text);
 					setData(e.data);
 					record({
 						requestId: e.requestId,
-						model: e.data.model,
+						model: e.data.servedBy,
+						tokens: e.data.usage.inputTokens + e.data.usage.outputTokens,
 						ok: true,
 						durationMs: e.data.durationMs,
 						costUsd: e.data.usage.costUsd,
@@ -159,9 +177,26 @@ function Experiment({
 			if (!finished)
 				throw new ApiError("network_error", "The connection was cut.", "");
 		} catch (err) {
-			if (controller.signal.aborted) return;
+			if (controller.signal.aborted) {
+				setError(
+					"Stopped. Any text shown is incomplete. Usage is unconfirmed.",
+				);
+				return;
+			}
 			const isApi = err instanceof ApiError;
-			setError(isApi ? err.message : "Something went wrong.");
+			const code = isApi ? err.code : "network_error";
+			const guidance: Record<string, string> = {
+				budget_exceeded:
+					"The shared daily budget cannot cover this request. Try a smaller prompt or less expensive model, or come back after the daily reset.",
+				upstream_rate_limited:
+					"The model is busy. Wait a moment or choose another model.",
+				network_error:
+					"Connection interrupted. Check your connection before sending again.",
+			};
+			setError(
+				guidance[code] ??
+					(isApi ? err.message : "Request failed. Review your inputs."),
+			);
 			record({ errorCode: isApi ? err.code : "network_error" });
 		} finally {
 			setLoading(false);
@@ -215,6 +250,9 @@ function Experiment({
 						error={error}
 						text={text}
 						data={data}
+						scenario={scenario}
+						thinking={last?.thinking}
+						onRestore={restore}
 					/>
 					<RequestStats records={records} />
 				</div>

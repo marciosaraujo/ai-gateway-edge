@@ -1,3 +1,5 @@
+import { CopyButton } from "./CopyButton";
+import type { Scenario } from "../data/playground";
 import type { Ref } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -5,6 +7,9 @@ import { formatMs, formatUsd } from "../lib/format";
 import type { ChatData } from "../lib/types";
 
 interface Props {
+	scenario?: Scenario;
+	thinking?: string;
+	onRestore: () => void;
 	loading: boolean;
 	error: string | null;
 	text: string;
@@ -12,7 +17,16 @@ interface Props {
 	ref?: Ref<HTMLElement>;
 }
 
-export function ResponsePanel({ loading, error, text, data, ref }: Props) {
+export function ResponsePanel({
+	loading,
+	error,
+	text,
+	data,
+	ref,
+	scenario,
+	thinking,
+	onRestore,
+}: Props) {
 	return (
 		<section className="response-panel" ref={ref} aria-busy={loading}>
 			<h2 className="panel-title">Response</h2>
@@ -24,7 +38,10 @@ export function ResponsePanel({ loading, error, text, data, ref }: Props) {
 			)}
 
 			{!loading && !error && !text && (
-				<p className="state">Pick an example or write a prompt.</p>
+				<p className="state">
+					Review your prompt and select Send to gateway. Your answer will appear
+					here as it streams.
+				</p>
 			)}
 
 			{text && (
@@ -52,6 +69,10 @@ export function ResponsePanel({ loading, error, text, data, ref }: Props) {
 					)}
 					<dl className="response-meta">
 						<div>
+							<dt>Thinking requested</dt>
+							<dd>{thinking}</dd>
+						</div>
+						<div>
 							<dt>Served by</dt>
 							<dd>{data.servedBy}</dd>
 						</div>
@@ -70,6 +91,28 @@ export function ResponsePanel({ loading, error, text, data, ref }: Props) {
 							<dd>{formatUsd(data.usage.costUsd)}</dd>
 						</div>
 					</dl>
+					<div className="lab-actions">
+						<CopyButton label="Copy response" value={text} />
+						<button type="button" className="chip" onClick={onRestore}>
+							Restore last inputs
+						</button>
+					</div>
+					{scenario && (
+						<fieldset className="lab-review">
+							<legend>What to look for</legend>
+							<small>Self-review for the original scenario</small>
+							{scenario.checks.map((check) => (
+								<label key={check}>
+									<input type="checkbox" /> {check}
+								</label>
+							))}
+						</fieldset>
+					)}
+					<p className="lab-next">
+						<strong>Try next</strong>{" "}
+						{scenario?.experiment ??
+							"Change only the model or thinking level. Compare the cost and latency in session activity."}
+					</p>
 				</>
 			)}
 		</section>
