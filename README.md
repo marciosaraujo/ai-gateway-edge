@@ -1,41 +1,72 @@
 # AI Gateway Edge
 
-A full-stack **AI gateway** running as a single [Cloudflare Worker](https://developers.cloudflare.com/workers/):
-a [React](https://react.dev/) + [Vite](https://vite.dev/) frontend and a
-[Hono](https://hono.dev/) backend that proxies prompts to
-[Google AI Studio](https://aistudio.google.com/) (Gemini).
+An **SRE agent** that investigates production incidents, running on its own LLM
+gateway in a single [Cloudflare Worker](https://developers.cloudflare.com/workers/).
+It calls tools to read metrics, logs and deploys, finds the root cause, quotes its
+evidence and recommends a fix that only a person can approve.
 
-The point of the project is the architecture: **the browser never touches the
-provider credential.** The frontend only calls same-origin `/api/*` endpoints;
-the Worker reads the key from its environment and makes the upstream call. So the
-repo can be public while the key stays private — a clean pattern for putting AI
-behind your own internal API, the kind of "model gateway" a DevOps/SRE team would
-actually run.
+**[Watch it investigate](https://ai-gateway-edge.marcioaraujo.workers.dev/agent)**
 
-**Live demo:** https://ai-gateway-edge.marcioaraujo.workers.dev/
+![The agent investigating a checkout incident step by step](docs/agent.gif)
 
-## Features
+The incidents are simulated. The model calls, costs and guardrails are real.
 
-- React SPA with three pages: **Home**, **Playground**, **Architecture** —
-  client-side routing that survives direct loads and refresh.
-- Hono API: `/api/health`, `/api/models`, `/api/config/public`, `/api/chat`.
-- Curated model allowlist (Gemini 3.x + 2.5) — easy to extend, hard to abuse.
-- Key stays backend-only — never in `VITE_*`, the bundle, logs, or responses.
-- Abuse protection: model allowlist, payload size cap, 30s upstream timeout,
-  best-effort per-IP rate limiting, sanitized logs, generic error messages.
-- Standard response envelope: `{ success, data, error, requestId }`.
+## What it does
 
-## Why this stack
+- **Agent loop with no framework.** Tool calling in plain TypeScript, with a live
+  trace of every step: tool, arguments, result, tokens, cost and time.
+- **Checked evidence.** Each quote in a diagnosis is looked up in what the tools
+  returned. Invented quotes are rejected and the agent has to try again.
+- **Human approval.** Every tool the model has is read-only. Remediation is a
+  separate endpoint, and it only simulates the outcome.
+- **Evals.** 12 incidents with a known root cause, graded in code. They include
+  misleading deploys, victim services that alert first and a prompt injection
+  hidden in a log.
+- **Hard daily budget.** Each model call reserves its worst-case cost in a Durable
+  Object before it runs, then settles to the real cost.
+- **Model fallback.** If a model is rate limited, down or retired, another answers
+  and the response says so.
+- **Honest model reporting.** Google reroutes some retired model ids to newer
+  models. The UI shows the version the provider reports, not the one requested.
 
-| Tech                      | What it brings                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| **React + Vite**          | Reactive UI, instant HMR in dev, small optimized production bundle.                         |
-| **Hono**                  | Tiny, fast, Express-style web framework that runs natively on the Workers edge runtime.     |
-| **Cloudflare Workers**    | Serverless at the edge: low global latency, autoscaling, no servers, deploys in seconds.    |
-| **TypeScript end-to-end** | The response contract is typed on both sides, so integration mistakes fail at compile time. |
+## How the agent works
 
-One repository, one build, one deploy command. Frontend and backend share the
-same origin (no CORS), with no separate infrastructure to maintain.
+```
+alert ─▶ model ─▶ tool calls ─▶ Worker checks arguments, runs read-only tools
+           ▲                                   │
+           └───────── results (untrusted) ─────┘      up to 8 steps
+
+model ─▶ submit_diagnosis ─▶ quotes found in tool results?
+                               ├─ no  ─▶ back to the model
+                               └─ yes ─▶ person approves or rejects the action
+```
+
+## Eval results
+
+One graded answer per incident, run on 2026-12-24:
+
+| Model                 | Root cause | Right action | Grounded quotes | Cost / incident | Time / incident |
+| --------------------- | ---------- | ------------ | --------------- | --------------- | --------------- |
+| Gemini 3.5 Flash-Lite | 11/12      | 11/12        | 100%            | $0.0016         | 2.6 s           |
+| Gemini Helium         | 12/12      | 12/12        | 100%            | $0.0092         | 7.4 s           |
+| Gemini Carbon         | 12/12      | 12/12        | 100%            | $0.0208         | 14.6 s          |
+
+With 12 incidents, a gap of one or two cases is noise. The clearer difference is cost and
+time. Provider timeouts are retried and left out of these numbers. Quotes are
+counted after the guardrail has sent bad ones back. Per-incident
+results are on the [Evals page](https://ai-gateway-edge.marcioaraujo.workers.dev/evals).
+
+## Decisions and trade-offs
+
+| Decision                     | Why                                                          | Cost                                                |
+| ---------------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
+| No agent framework           | The loop is short, and every limit is explicit and testable. | No ready-made integrations.                         |
+| One agent, not several       | These incidents fit in one context.                          | Would need rethinking for much larger ones.         |
+| No RAG                       | Four runbooks are a tool, not a search problem.              | Does not scale to hundreds of documents.            |
+| Fallback before step 2 only  | Thought signatures belong to the model that wrote them.      | An outage midway ends the run.                      |
+| Quotes checked by substring  | Cheap, deterministic, and no LLM judging another.            | Proves the quote is real, not that it is relevant.  |
+| One Durable Object as budget | Serialized updates make the cap hard.                        | Every model call pays a round trip to one location. |
+| Simulated incidents          | Repeatable and gradable.                                     | Real telemetry is noisier.                          |
 
 ## Quick start
 
@@ -51,67 +82,79 @@ Get a key from [Google AI Studio](https://aistudio.google.com/apikey) and set
 
 ## Models
 
-The allowlist lives in `src/worker/lib/models.ts` (default: `gemini-2.5-flash`):
+The allowlist and prices live in `src/worker/lib/models.ts`:
 
-| Model                    | Notes                                |
-| ------------------------ | ------------------------------------ |
-| `gemini-3.5-flash`       | Newest fast, general-purpose model.  |
-| `gemini-3.1-pro-preview` | Most capable. Preview — may change.  |
-| `gemini-3.1-flash-lite`  | Newest lightweight, low-cost model.  |
-| `gemini-2.5-pro`         | Stable high-capability model.        |
-| `gemini-2.5-flash`       | Stable, fast, low-cost. **Default.** |
-| `gemini-2.5-flash-lite`  | Stable lightest/cheapest model.      |
+| Model                   | Input / output per 1M tokens | Falls back to           |
+| ----------------------- | ---------------------------- | ----------------------- |
+| `gemini-3.5-flash-lite` | $0.30 / $2.50 (default)      | `gemini-helium`         |
+| `gemini-helium`         | $1.50 / $7.50                | `gemini-3.5-flash-lite` |
+| `gemini-4-carbon`       | $4.00 / $20.00               | `gemini-helium`         |
 
-To see what your account actually has access to:
+Prices were checked on 2026-12-24 against the
+[official table](https://ai.google.dev/gemini-api/docs/pricing). Check them and the
+[deprecations page](https://ai.google.dev/gemini-api/docs/deprecations) when you
+change the list. There is no temperature control because these models ignore it;
+`thinking` is the setting that matters.
+
+## Running the evals
 
 ```bash
-curl -s https://generativelanguage.googleapis.com/v1beta/models \
-  -H "x-goog-api-key: $GOOGLE_AI_API_KEY"
+# In .dev.vars, next to the key: DAILY_BUDGET_USD="5"
+npm run dev      # in one terminal
+npm run evals    # in another
 ```
+
+This calls every model on every incident, so it costs money. Results go to
+`src/react-app/data/evals.json`, and the Evals page appears in the menu once that
+file has a run. A case passes only if both the root cause and the service match.
 
 ## Project structure
 
-| Path                        | What                                                       |
-| --------------------------- | ---------------------------------------------------------- |
-| `src/react-app/pages/`      | Home, Playground, Architecture.                            |
-| `src/react-app/components/` | ChatForm, ResponsePanel, ModelSelector, etc.               |
-| `src/react-app/lib/`        | API client + shared contract types.                        |
-| `src/worker/index.ts`       | Hono app; mounts API routes, delegates the rest to assets. |
-| `src/worker/routes/`        | One file per endpoint (health, models, config, chat).      |
-| `src/worker/services/`      | Google AI client, validators, rate limit, logger.          |
-| `src/worker/lib/`           | Model allowlist, response envelope, shared types.          |
-| `wrangler.json`             | Cloudflare Worker config (assets, `ASSETS` binding).       |
+| Path                   | What                                                        |
+| ---------------------- | ----------------------------------------------------------- |
+| `src/worker/agent/`    | Agent loop, tools, incidents and their labels.              |
+| `src/worker/services/` | Gemini client, budget, validators, rate limit, logger.      |
+| `src/worker/routes/`   | One file per endpoint group.                                |
+| `src/worker/lib/`      | Models and prices, request guard, response envelope, types. |
+| `src/react-app/pages/` | Home, Agent, Evals, Playground, Architecture.               |
+| `src/react-app/lib/`   | API client, contract types and formatting.                  |
+| `scripts/evals.mjs`    | Eval runner.                                                |
+| `wrangler.json`        | Worker config: assets, budget and its Durable Object.       |
 
-Static assets are served first. `/api/*` is handled by Hono; every other path is
-delegated to the `ASSETS` binding, which — with
-`not_found_handling: "single-page-application"` — returns `index.html` so deep
-links (e.g. `/playground`) work on direct load and refresh.
+## API
 
-## Request flow
-
-```
-browser ──/api/chat──▶ Hono (Worker)  ──key──▶ Google AI Studio
-   ▲                       │
-   └──── normalized JSON ──┘   (credential never leaves the Worker)
-```
-
-## API contract
+| Endpoint               | Method | Purpose                                       |
+| ---------------------- | ------ | --------------------------------------------- |
+| `/api/agent`           | POST   | Runs the agent, streams its trace (SSE).      |
+| `/api/agent/scenarios` | GET    | Lists the incidents, without the answers.     |
+| `/api/agent/action`    | POST   | Human approval. Simulates the outcome.        |
+| `/api/chat`            | POST   | One prompt. JSON, or SSE with `stream: true`. |
+| `/api/models`          | GET    | Allowed models and prices.                    |
+| `/api/config/public`   | GET    | Public settings for the UI.                   |
+| `/api/health`          | GET    | Liveness and whether the key is set.          |
 
 `POST /api/chat`
 
 ```json
 {
-	"model": "gemini-2.5-flash",
+	"model": "gemini-3.5-flash-lite",
 	"systemPrompt": "You are a DevOps assistant.",
 	"message": "Explain a safe rollout.",
-	"temperature": 0.4
+	"thinking": "low"
 }
 ```
 
 ```json
 {
 	"success": true,
-	"data": { "text": "...", "model": "gemini-2.5-flash", "durationMs": 842 },
+	"data": {
+		"text": "...",
+		"model": "gemini-3.5-flash-lite",
+		"servedBy": "gemini-3.5-flash-lite",
+		"truncated": false,
+		"usage": { "inputTokens": 18, "outputTokens": 240, "costUsd": 0.000605 },
+		"durationMs": 842
+	},
 	"error": null,
 	"requestId": "req_..."
 }
@@ -126,7 +169,8 @@ browser ──/api/chat──▶ Hono (Worker)  ──key──▶ Google AI Stu
 | `npm run lint`       | ESLint.                                           |
 | `npm run typecheck`  | Type-check with `tsc -b` (what CI runs).          |
 | `npm run check`      | tsc + build + `wrangler deploy --dry-run`.        |
-| `npm run deploy`     | Deploy to Cloudflare Workers.                     |
+| `npm run deploy`     | Build and deploy to Cloudflare Workers.           |
+| `npm run evals`      | Run the evals against a running gateway.          |
 | `npm run cf-typegen` | Regenerate the `Env` type after editing bindings. |
 
 > Note: `npm run check` uses plain `tsc` (it does not deep-check the project
@@ -142,9 +186,9 @@ npx wrangler secret put GOOGLE_AI_API_KEY
 npm run deploy
 ```
 
-For automatic deploys, `.github/workflows/deploy.yml` deploys `main` once you add
-the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The Google
-key is configured separately on the Worker — never as a value exposed to the client.
+The first deploy also creates the Durable Object behind the daily budget. The cap
+is `DAILY_BUDGET_USD` in `wrangler.json` (default: 1 dollar per day, resets at
+00:00 UTC). Pushes to `main` are deployed by the Cloudflare Git integration.
 
 ## License
 

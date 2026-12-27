@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChatForm } from "../components/ChatForm";
 import { RequestStats } from "../components/RequestStats";
 import { ResponsePanel } from "../components/ResponsePanel";
 import { ApiError, api } from "../lib/api";
+import { revealOutput } from "../lib/scroll";
 import type {
 	ChatData,
 	ModelInfo,
 	PublicConfig,
 	RequestRecord,
+	ThinkingLevel,
 } from "../lib/types";
 
 export function Playground() {
@@ -18,12 +20,16 @@ export function Playground() {
 	const [model, setModel] = useState("");
 	const [systemPrompt, setSystemPrompt] = useState("");
 	const [message, setMessage] = useState("");
-	const [temperature, setTemperature] = useState(0.4);
+	const [thinking, setThinking] = useState<ThinkingLevel>("low");
 
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [text, setText] = useState("");
 	const [data, setData] = useState<ChatData | null>(null);
 	const [records, setRecords] = useState<RequestRecord[]>([]);
+
+	const abort = useRef<AbortController | null>(null);
+	const panel = useRef<HTMLElement>(null);
 
 	// Load models + public config once on mount.
 	useEffect(() => {
@@ -34,54 +40,70 @@ export function Playground() {
 				setModels(m.data!.models);
 				setConfig(c.data!);
 				setModel(c.data!.defaultModel);
-				setTemperature(c.data!.temperature.default);
 			})
 			.catch(
 				() => active && setBootError("Could not load gateway configuration."),
 			);
 		return () => {
 			active = false;
+			abort.current?.abort();
 		};
 	}, []);
 
 	async function submit() {
+		const controller = new AbortController();
+		abort.current = controller;
+		const started = Date.now();
 		setLoading(true);
 		setError(null);
+		setText("");
 		setData(null);
-		try {
-			const res = await api.chat({
-				model,
-				systemPrompt: systemPrompt || undefined,
-				message,
-				temperature,
-			});
-			setData(res.data);
+		revealOutput(panel.current);
+
+		const record = (r: Partial<RequestRecord>) =>
 			setRecords((prev) => [
 				{
-					requestId: res.requestId,
-					model: res.data!.model,
-					ok: true,
-					durationMs: res.data!.durationMs,
-					at: new Date().toISOString(),
-				},
-				...prev,
-			]);
-		} catch (err) {
-			const isApi = err instanceof ApiError;
-			setError(isApi ? err.message : "Something went wrong.");
-			setRecords((prev) => [
-				{
-					requestId: isApi
-						? err.requestId || crypto.randomUUID()
-						: crypto.randomUUID(),
+					requestId: crypto.randomUUID(),
 					model,
 					ok: false,
-					durationMs: 0,
+					durationMs: Date.now() - started,
+					costUsd: 0,
 					at: new Date().toISOString(),
-					errorCode: isApi ? err.code : "network_error",
+					...r,
 				},
 				...prev,
 			]);
+
+		try {
+			let finished = false;
+			const events = api.chat(
+				{ model, systemPrompt: systemPrompt || undefined, message, thinking },
+				controller.signal,
+			);
+			for await (const e of events) {
+				if (e.type === "text") {
+					setText((t) => t + e.text);
+				} else if (e.type === "error") {
+					throw new ApiError(e.code, e.message, e.requestId);
+				} else {
+					finished = true;
+					setData(e.data);
+					record({
+						requestId: e.requestId,
+						model: e.data.model,
+						ok: true,
+						durationMs: e.data.durationMs,
+						costUsd: e.data.usage.costUsd,
+					});
+				}
+			}
+			if (!finished)
+				throw new ApiError("network_error", "The connection was cut.", "");
+		} catch (err) {
+			if (controller.signal.aborted) return;
+			const isApi = err instanceof ApiError;
+			setError(isApi ? err.message : "Something went wrong.");
+			record({ errorCode: isApi ? err.code : "network_error" });
 		} finally {
 			setLoading(false);
 		}
@@ -92,7 +114,8 @@ export function Playground() {
 			<div className="playground-head">
 				<h1>Playground</h1>
 				<p className="lede">
-					Send a prompt through the gateway and inspect the call.
+					Send a prompt through the gateway and see what it really cost: tokens,
+					dollars, latency and the model that answered.
 				</p>
 			</div>
 
@@ -109,16 +132,23 @@ export function Playground() {
 					model={model}
 					systemPrompt={systemPrompt}
 					message={message}
-					temperature={temperature}
+					thinking={thinking}
 					loading={loading}
 					onModel={setModel}
 					onSystemPrompt={setSystemPrompt}
 					onMessage={setMessage}
-					onTemperature={setTemperature}
+					onThinking={setThinking}
 					onSubmit={submit}
+					onStop={() => abort.current?.abort()}
 				/>
 				<div className="playground-output">
-					<ResponsePanel loading={loading} error={error} data={data} />
+					<ResponsePanel
+						ref={panel}
+						loading={loading}
+						error={error}
+						text={text}
+						data={data}
+					/>
 					<RequestStats records={records} />
 				</div>
 			</div>

@@ -24,7 +24,12 @@ export function ModelSelector({ models, value, onChange, disabled }: Props) {
 					</option>
 				))}
 			</select>
-			{selected && <small className="field-hint">{selected.description}</small>}
+			{selected && (
+				<small className="field-hint">
+					{selected.description} ${selected.inputPrice} in / $
+					{selected.outputPrice} out per 1M tokens.
+				</small>
+			)}
 		</label>
 	);
 }
