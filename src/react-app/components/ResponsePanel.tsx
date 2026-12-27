@@ -7,6 +7,8 @@ import { formatMs, formatUsd } from "../lib/format";
 import type { ChatData } from "../lib/types";
 
 interface Props {
+	requestId?: string;
+	requestedModel?: string;
 	scenario?: Scenario;
 	thinking?: string;
 	onRestore: () => void;
@@ -26,6 +28,8 @@ export function ResponsePanel({
 	scenario,
 	thinking,
 	onRestore,
+	requestId,
+	requestedModel,
 }: Props) {
 	return (
 		<section className="response-panel" ref={ref} aria-busy={loading}>
@@ -91,6 +95,25 @@ export function ResponsePanel({
 							<dd>{formatUsd(data.usage.costUsd)}</dd>
 						</div>
 					</dl>
+					<details className="lab-help lab-request">
+						<summary>Request details</summary>
+						<dl className="response-meta">
+							<div>
+								<dt>Requested model</dt>
+								<dd>{requestedModel}</dd>
+							</div>
+							<div>
+								<dt>Gateway model</dt>
+								<dd>{data.model}</dd>
+							</div>
+							<div>
+								<dt>Request ID</dt>
+								<dd>
+									<code>{requestId}</code>
+								</dd>
+							</div>
+						</dl>
+					</details>
 					<div className="lab-actions">
 						<CopyButton label="Copy response" value={text} />
 						<button type="button" className="chip" onClick={onRestore}>
