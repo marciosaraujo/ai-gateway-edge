@@ -13,7 +13,7 @@ if (!/^[a-z0-9][a-z0-9-]*$/.test(newName)) {
 	process.exit(1);
 }
 
-const OLD = "vite-react-template";
+const OLD = JSON.parse(await readFile("package.json", "utf8")).name;
 
 async function patch(file, patches) {
 	let text = await readFile(file, "utf8");
@@ -28,8 +28,8 @@ pkg.name = newName;
 await writeFile("package.json", JSON.stringify(pkg, null, "\t") + "\n");
 console.log("updated package.json");
 
-// wrangler.json: Worker name (what it deploys as)
-await patch("wrangler.json", [[`"name": "${OLD}"`, `"name": "${newName}"`]]);
+// cloudflare.config.ts: Worker name (what it deploys as)
+await patch("cloudflare.config.ts", [[`"${OLD}"`, `"${newName}"`]]);
 
 console.log(`\nDone. Renamed "${OLD}" -> "${newName}".`);
-console.log("Review wrangler.json and README.md, then commit.");
+console.log("Review cloudflare.config.ts and README.md, then commit.");

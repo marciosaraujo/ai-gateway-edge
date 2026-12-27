@@ -85,8 +85,11 @@ export function Architecture() {
 						committed.
 					</li>
 					<li>
-						Production: <code>wrangler secret put GOOGLE_AI_API_KEY</code> on
-						the Worker.
+						Production:{" "}
+						<code>
+							wrangler secret put GOOGLE_AI_API_KEY --name ai-gateway-edge
+						</code>{" "}
+						on the Worker.
 					</li>
 					<li>
 						Never in <code>VITE_*</code>, the bundle, logs, or any response
