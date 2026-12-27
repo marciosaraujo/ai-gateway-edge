@@ -77,3 +77,80 @@ it("opens a shared link and keeps free mode separate", async () => {
 	expect(screen.getByLabelText("message")).toHaveValue("My prompt");
 	expect(api.chat).not.toHaveBeenCalled();
 });
+it("streams, records served model and restores the submitted settings without running again", async () => {
+	openLab("/playground?scenario=log-analysis");
+	await screen.findByText(/shared \$1/);
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	Object.defineProperty(navigator, "clipboard", {
+		configurable: true,
+		value: { writeText },
+	});
+	vi.mocked(api.chat).mockImplementation(async function* () {
+		yield { type: "text", text: "Trace A" };
+		yield {
+			type: "done",
+			requestId: "id",
+			data: {
+				model: "backup",
+				servedBy: "backup-v2",
+				fallbackFrom: "test",
+				text: "Trace A",
+				usage: { inputTokens: 100, outputTokens: 20, costUsd: 0.003 },
+				durationMs: 750,
+				truncated: false,
+			},
+		};
+	});
+	fireEvent.click(screen.getByText("Send to gateway"));
+	await screen.findByText("What to look for");
+	expect(screen.getAllByText("backup-v2").length).toBeGreaterThan(0);
+	expect(screen.getByText(/fell back/)).toBeInTheDocument();
+	fireEvent.click(screen.getByText("Copy response"));
+	await screen.findByText("Copied");
+	expect(writeText).toHaveBeenCalledWith("Trace A");
+	fireEvent.click(screen.getAllByRole("checkbox")[0]);
+	fireEvent.change(screen.getByLabelText("thinking level"), {
+		target: { value: "high" },
+	});
+	fireEvent.click(screen.getByText("Restore last inputs"));
+	expect(screen.getByLabelText("thinking level")).toHaveValue("low");
+	expect(api.chat).toHaveBeenCalledTimes(1);
+	fireEvent.click(screen.getByText("Send to gateway"));
+	await screen.findByText("What to look for");
+	expect(screen.getAllByRole("checkbox")[0]).not.toBeChecked();
+	Reflect.deleteProperty(navigator, "clipboard");
+});
+it("explains budget limits and never retries automatically", async () => {
+	openLab("/playground?scenario=log-analysis");
+	await screen.findByText(/shared \$1/);
+	vi.mocked(api.chat).mockImplementation(async function* () {
+		yield {
+			type: "error",
+			code: "budget_exceeded",
+			message: "limit",
+			requestId: "limited",
+		};
+	});
+	fireEvent.click(screen.getByText("Send to gateway"));
+	expect(await screen.findByRole("alert")).toHaveTextContent(/daily budget/);
+	expect(api.chat).toHaveBeenCalledTimes(1);
+});
+it("keeps partial text on stop without claiming a completed run", async () => {
+	openLab("/playground?scenario=log-analysis");
+	await screen.findByText(/shared \$1/);
+	vi.mocked(api.chat).mockImplementation(async function* (_, signal) {
+		yield { type: "text", text: "Partial output" };
+		await new Promise<void>((_, reject) =>
+			signal?.addEventListener("abort", () => reject(new Error("aborted")), {
+				once: true,
+			}),
+		);
+	});
+	fireEvent.click(screen.getByText("Send to gateway"));
+	await screen.findByText("Partial output");
+	fireEvent.click(screen.getByText("Stop"));
+	expect(await screen.findByRole("alert")).toHaveTextContent("Stopped");
+	expect(screen.getByText("Partial output")).toBeInTheDocument();
+	expect(screen.queryByText("Session activity")).not.toBeInTheDocument();
+	expect(screen.queryByText("What to look for")).not.toBeInTheDocument();
+});

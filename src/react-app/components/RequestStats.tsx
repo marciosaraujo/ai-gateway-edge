@@ -1,4 +1,4 @@
-import { formatUsd } from "../lib/format";
+import { formatUsd, formatMs } from "../lib/format";
 import type { RequestRecord } from "../lib/types";
 
 interface Props {
@@ -39,17 +39,32 @@ export function RequestStats({ records }: Props) {
 					<span className="stat-value">
 						{formatUsd(records.reduce((s, r) => s + r.costUsd, 0))}
 					</span>
-					<span className="stat-label">spent</span>
+					<span className="stat-label">reported cost</span>
 				</div>
 			</div>
+			<small className="field-hint">
+				Latest {Math.min(records.length, 8)} of {records.length} completed or
+				failed calls. Totals exclude stopped requests. Leaving Playground clears
+				this history.
+			</small>
 			<ul className="stat-history">
 				{records.slice(0, 8).map((r) => (
 					<li key={r.requestId} className={r.ok ? "ok" : "err"}>
-						<code>{r.model}</code>
+						<strong>{r.title}</strong>
+						<time dateTime={r.at}>{new Date(r.at).toLocaleTimeString()}</time>
 						<span>
-							{r.ok ? `${r.durationMs} ms` : (r.errorCode ?? "error")}
+							{r.model} · {r.thinking} thinking
 						</span>
-						<time>{new Date(r.at).toLocaleTimeString()}</time>
+						<span>
+							{r.ok ? (
+								<>
+									{formatMs(r.durationMs)} · {r.tokens} tokens ·{" "}
+									{formatUsd(r.costUsd)}
+								</>
+							) : (
+								(r.errorCode ?? "error")
+							)}
+						</span>
 					</li>
 				))}
 			</ul>

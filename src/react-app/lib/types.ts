@@ -117,6 +117,9 @@ export type AgentEvent =
 
 // UI-side record of a single chat call, used by RequestStats.
 export interface RequestRecord {
+	title: string;
+	thinking: ThinkingLevel;
+	tokens?: number;
 	requestId: string;
 	model: string;
 	ok: boolean;

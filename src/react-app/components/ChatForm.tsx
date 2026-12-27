@@ -1,3 +1,4 @@
+import { CopyButton } from "./CopyButton";
 import { type FormEvent } from "react";
 import type { ModelInfo, PublicConfig, ThinkingLevel } from "../lib/types";
 import { ModelSelector } from "./ModelSelector";
@@ -79,6 +80,10 @@ export function ChatForm(props: Props) {
 				/>
 			</label>
 
+			<CopyButton
+				label="Copy prompt"
+				value={[props.systemPrompt, message].filter(Boolean).join("\n\n")}
+			/>
 			<label className="field">
 				<span className="field-label">Thinking level</span>
 				<select
