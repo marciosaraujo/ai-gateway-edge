@@ -1,3 +1,4 @@
+import { formatUsd } from "../lib/format";
 import type { RequestRecord } from "../lib/types";
 
 interface Props {
@@ -5,7 +6,7 @@ interface Props {
 }
 
 // Session-only history of calls made from this browser tab. Nothing is
-// persisted server-side in the MVP.
+// persisted server-side.
 export function RequestStats({ records }: Props) {
 	if (records.length === 0) return null;
 
@@ -33,6 +34,12 @@ export function RequestStats({ records }: Props) {
 				<div className="stat">
 					<span className="stat-value">{avg}</span>
 					<span className="stat-label">avg ms</span>
+				</div>
+				<div className="stat">
+					<span className="stat-value">
+						{formatUsd(records.reduce((s, r) => s + r.costUsd, 0))}
+					</span>
+					<span className="stat-label">spent</span>
 				</div>
 			</div>
 			<ul className="stat-history">

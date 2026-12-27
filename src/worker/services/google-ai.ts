@@ -1,117 +1,258 @@
-import type { ChatRequest } from "../lib/types";
+import { costUsd, fallbackFor } from "../lib/models";
+import type { ThinkingLevel, Usage } from "../lib/types";
+import { addSpend, dailyLimitUsd } from "./budget";
+import { logger } from "./logger";
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 
-export type GoogleAiResult =
-	| { ok: true; text: string }
-	| { ok: false; code: string; message: string; status?: number };
+export interface Part {
+	text?: string;
+	thought?: boolean;
+	thoughtSignature?: string;
+	functionCall?: { id?: string; name: string; args?: Record<string, unknown> };
+	functionResponse?: {
+		id?: string;
+		name: string;
+		response: Record<string, unknown>;
+	};
+}
 
-// Minimal shape of the Gemini generateContent response we rely on.
-interface GenerateContentResponse {
+export interface Content {
+	role: "user" | "model";
+	parts: Part[];
+}
+
+export interface GenerateRequest {
+	model: string;
+	system?: string;
+	contents: Content[];
+	thinking: ThinkingLevel;
+	maxOutputTokens: number;
+	tools?: unknown[];
+	toolConfig?: unknown;
+	// Streams text deltas when set.
+	onText?: (delta: string) => Promise<void> | void;
+	signal?: AbortSignal;
+	allowFallback?: boolean;
+}
+
+export type GenerateResult =
+	| {
+			ok: true;
+			// Raw model parts. Must be replayed untouched in multi-turn tool use:
+			// they carry the thought signatures the provider validates.
+			parts: Part[];
+			text: string;
+			model: string;
+			servedBy: string;
+			fallbackFrom?: string;
+			truncated: boolean;
+			usage: Usage;
+	  }
+	| Failure;
+
+interface Failure {
+	ok: false;
+	code: string;
+	message: string;
+	status?: number;
+}
+
+// Minimal shape of the Gemini response (or stream chunk) we rely on.
+interface GeminiChunk {
 	candidates?: Array<{
-		content?: { parts?: Array<{ text?: string }> };
+		content?: { parts?: Part[] };
 		finishReason?: string;
 	}>;
 	promptFeedback?: { blockReason?: string };
+	usageMetadata?: {
+		promptTokenCount?: number;
+		candidatesTokenCount?: number;
+		thoughtsTokenCount?: number;
+	};
+	modelVersion?: string;
 }
 
-// Calls Google AI Studio (Gemini) generateContent. The API key is read from the
-// Worker environment and only ever travels in the outbound request to Google —
-// it is never returned to the caller, logged, or surfaced in errors.
-export async function generateContent(
-	apiKey: string,
-	req: ChatRequest,
-): Promise<GoogleAiResult> {
-	const url = `${BASE_URL}/${encodeURIComponent(req.model)}:generateContent`;
+const failure = (code: string, message: string, status?: number): Failure => ({
+	ok: false,
+	code,
+	message,
+	status,
+});
 
-	const body: Record<string, unknown> = {
-		contents: [{ role: "user", parts: [{ text: req.message }] }],
-		generationConfig: { temperature: req.temperature },
-	};
-	if (req.systemPrompt) {
-		body.system_instruction = { parts: [{ text: req.systemPrompt }] };
-	}
+// The only path to the provider. Every call reserves its worst-case cost
+// against the daily budget first, then settles to the real cost.
+export async function generate(
+	env: Env,
+	req: GenerateRequest,
+): Promise<GenerateResult> {
+	const first = await attempt(env, req);
+	const next = fallbackFor(req.model);
+	if (first.ok || !next || req.allowFallback === false || !canFallback(first))
+		return first;
 
-	const controller = new AbortController();
-	const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+	logger.warn("model_fallback", {
+		from: req.model,
+		to: next,
+		code: first.code,
+	});
+	const second = await attempt(env, { ...req, model: next });
+	return second.ok ? { ...second, fallbackFrom: req.model } : second;
+}
 
-	let res: Response;
+// Only HTTP rejections (nothing was generated yet) that another model may avoid.
+function canFallback({ status = 0 }: Failure): boolean {
+	return status === 404 || status === 429 || status >= 500;
+}
+
+async function attempt(
+	env: Env,
+	req: GenerateRequest,
+): Promise<GenerateResult> {
+	const body = JSON.stringify({
+		contents: req.contents,
+		...(req.system && {
+			system_instruction: { parts: [{ text: req.system }] },
+		}),
+		...(req.tools && { tools: req.tools, toolConfig: req.toolConfig }),
+		generationConfig: {
+			maxOutputTokens: req.maxOutputTokens,
+			thinkingConfig: { thinkingLevel: req.thinking },
+		},
+	});
+
+	// A token is at least one byte, so the body size bounds the input tokens.
+	const bytes = new TextEncoder().encode(body).length;
+	const reserved = costUsd(req.model, bytes, req.maxOutputTokens);
 	try {
-		res = await fetch(url, {
-			method: "POST",
-			headers: {
-				"content-type": "application/json",
-				"x-goog-api-key": apiKey,
-			},
-			body: JSON.stringify(body),
-			signal: controller.signal,
-		});
-	} catch (err) {
-		if (err instanceof Error && err.name === "AbortError") {
-			return {
-				ok: false,
-				code: "upstream_timeout",
-				message: "The model took too long to respond.",
-			};
-		}
-		return {
-			ok: false,
-			code: "upstream_unreachable",
-			message: "Could not reach the model provider.",
-		};
-	} finally {
-		clearTimeout(timeout);
-	}
-
-	if (!res.ok) {
-		// Map provider status to a safe, generic message. We deliberately do not
-		// forward the provider's raw error body, which can leak internal detail.
-		const code =
-			res.status === 429
-				? "upstream_rate_limited"
-				: res.status >= 500
-					? "upstream_error"
-					: "upstream_rejected";
-		return {
-			ok: false,
-			code,
-			message: "The model provider rejected the request.",
-			status: res.status,
-		};
-	}
-
-	let json: GenerateContentResponse;
-	try {
-		json = (await res.json()) as GenerateContentResponse;
+		if (!(await addSpend(env, reserved, dailyLimitUsd(env))))
+			return failure(
+				"budget_exceeded",
+				"This demo reached its daily AI budget. It resets at 00:00 UTC.",
+			);
 	} catch {
-		return {
-			ok: false,
-			code: "upstream_bad_response",
-			message: "Invalid response from the model provider.",
-		};
+		return failure("budget_unavailable", "Could not check the AI budget.");
+	}
+	const settle = (actual: number) =>
+		addSpend(env, actual - reserved).catch(() =>
+			logger.error("budget_settle_failed", { model: req.model }),
+		);
+
+	const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+	const signal = req.signal ? AbortSignal.any([timeout, req.signal]) : timeout;
+	const method = req.onText
+		? "streamGenerateContent?alt=sse"
+		: "generateContent";
+
+	// On network errors, timeouts and broken streams the reservation is kept: the
+	// provider may still bill the call and we cannot know the real usage.
+	const chunks: GeminiChunk[] = [];
+	try {
+		const res = await fetch(
+			`${BASE_URL}/${encodeURIComponent(req.model)}:${method}`,
+			{
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-goog-api-key": env.GOOGLE_AI_API_KEY,
+				},
+				body,
+				signal,
+			},
+		);
+
+		if (!res.ok) {
+			await settle(0);
+			// Never forward the provider's raw error body: it can leak detail.
+			const code =
+				res.status === 429
+					? "upstream_rate_limited"
+					: res.status >= 500
+						? "upstream_error"
+						: "upstream_rejected";
+			return failure(
+				code,
+				"The model provider rejected the request.",
+				res.status,
+			);
+		}
+
+		if (req.onText && res.body) {
+			for await (const chunk of readSse(res.body)) {
+				chunks.push(chunk);
+				const delta = textOf(partsOf(chunk));
+				if (delta) await req.onText(delta);
+			}
+		} else {
+			chunks.push((await res.json()) as GeminiChunk);
+		}
+	} catch (err) {
+		if (timeout.aborted)
+			return failure("upstream_timeout", "The model took too long to respond.");
+		if (err instanceof SyntaxError)
+			return failure(
+				"upstream_bad_response",
+				"Invalid response from the model provider.",
+			);
+		return failure(
+			"upstream_unreachable",
+			"Could not reach the model provider.",
+		);
 	}
 
-	if (json.promptFeedback?.blockReason) {
-		return {
-			ok: false,
-			code: "content_blocked",
-			message: "The request was blocked by safety filters.",
-		};
+	const meta = chunks.findLast((c) => c.usageMetadata)?.usageMetadata;
+	const inputTokens = meta?.promptTokenCount ?? 0;
+	const outputTokens =
+		(meta?.candidatesTokenCount ?? 0) + (meta?.thoughtsTokenCount ?? 0);
+	const usage: Usage = {
+		inputTokens,
+		outputTokens,
+		costUsd: costUsd(req.model, inputTokens, outputTokens),
+	};
+	if (meta) await settle(usage.costUsd);
+
+	if (chunks.some((c) => c.promptFeedback?.blockReason))
+		return failure(
+			"content_blocked",
+			"The request was blocked by safety filters.",
+		);
+
+	const parts = chunks.flatMap(partsOf);
+	const text = textOf(parts).trim();
+	if (!text && !parts.some((p) => p.functionCall))
+		return failure("empty_response", "The model returned an empty response.");
+
+	return {
+		ok: true,
+		parts,
+		text,
+		model: req.model,
+		servedBy: chunks.findLast((c) => c.modelVersion)?.modelVersion ?? req.model,
+		truncated: chunks.some(
+			(c) => c.candidates?.[0]?.finishReason === "MAX_TOKENS",
+		),
+		usage,
+	};
+}
+
+const partsOf = (c: GeminiChunk): Part[] =>
+	c.candidates?.[0]?.content?.parts ?? [];
+
+const textOf = (parts: Part[]): string =>
+	parts.map((p) => (p.thought ? "" : (p.text ?? ""))).join("");
+
+async function* readSse(
+	stream: ReadableStream<Uint8Array>,
+): AsyncGenerator<GeminiChunk> {
+	const decoder = new TextDecoder();
+	let buffer = "";
+	for await (const bytes of stream) {
+		buffer += decoder.decode(bytes, { stream: true });
+		const lines = buffer.split(/\r?\n/);
+		buffer = lines.pop() ?? "";
+		for (const line of lines)
+			if (line.startsWith("data:")) yield JSON.parse(line.slice(5));
 	}
-
-	const text = json.candidates?.[0]?.content?.parts
-		?.map((p) => p.text ?? "")
-		.join("")
-		.trim();
-
-	if (!text) {
-		return {
-			ok: false,
-			code: "empty_response",
-			message: "The model returned an empty response.",
-		};
-	}
-
-	return { ok: true, text };
+	if (buffer.startsWith("data:")) yield JSON.parse(buffer.slice(5));
 }

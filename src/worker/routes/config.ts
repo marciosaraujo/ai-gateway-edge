@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { DEFAULT_MODEL } from "../lib/models";
 import { newRequestId, ok } from "../lib/response";
 import type { PublicConfig } from "../lib/types";
-import { MAX_MESSAGE_LENGTH, TEMPERATURE } from "../services/validators";
+import { dailyLimitUsd } from "../services/budget";
+import { MAX_MESSAGE_LENGTH, THINKING_LEVELS } from "../services/validators";
 
 export const config = new Hono<{ Bindings: Env }>();
 
@@ -13,7 +14,8 @@ config.get("/public", (c) => {
 		name: "AI Gateway Edge",
 		defaultModel: DEFAULT_MODEL,
 		maxMessageLength: MAX_MESSAGE_LENGTH,
-		temperature: TEMPERATURE,
+		thinkingLevels: THINKING_LEVELS,
+		dailyBudgetUsd: dailyLimitUsd(c.env),
 	};
 	return c.json(ok(payload, newRequestId()));
 });
