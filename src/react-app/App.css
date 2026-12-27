@@ -631,3 +631,41 @@ a.ghost:hover {
 .playground .stat-history li span {
 	grid-column: 1/-1;
 }
+
+.comparison-fields {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-width: 0;
+}
+.comparison-columns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+}
+.comparison-table {
+	overflow-x: auto;
+	margin: 1.25rem 0;
+}
+.comparison-table table {
+	width: 100%;
+	border-collapse: collapse;
+	background: var(--bg-elev);
+}
+.comparison-table caption {
+	text-align: left;
+	font-weight: 600;
+	margin-bottom: 0.5rem;
+}
+.comparison-table th,
+.comparison-table td {
+	padding: 0.6rem;
+	border: 1px solid var(--border);
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+	.comparison-columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

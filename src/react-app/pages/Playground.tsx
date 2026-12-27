@@ -1,3 +1,4 @@
+import { ModelComparison } from "../components/ModelComparison";
 import { Link, useSearchParams } from "react-router-dom";
 import { scenarios, type Scenario } from "../data/playground";
 import { ScenarioCatalog } from "../components/ScenarioCatalog";
@@ -19,11 +20,12 @@ import type {
 export function Playground() {
 	const [params] = useSearchParams();
 	const scenario = scenarios.find((s) => s.id === params.get("scenario"));
+	const compare = params.get("mode") === "compare";
 	const free = params.get("mode") === "free";
 	const [records, setRecords] = useState<RequestRecord[]>([]);
 	useEffect(() => {
 		window.scrollTo(0, 0);
-	}, [scenario, free]);
+	}, [scenario, free, compare]);
 	return (
 		<div className="page playground">
 			<header className="playground-head">
@@ -35,7 +37,7 @@ export function Playground() {
 				<div className="chips">
 					<Link
 						className="chip"
-						aria-current={!free ? "page" : undefined}
+						aria-current={!free && !compare ? "page" : undefined}
 						to="/playground"
 					>
 						Guided scenarios
@@ -47,11 +49,23 @@ export function Playground() {
 					>
 						Free playground
 					</Link>
+					<Link
+						className="chip"
+						aria-current={compare ? "page" : undefined}
+						to={
+							scenario
+								? "?mode=compare&scenario=" + scenario.id
+								: "?mode=compare"
+						}
+					>
+						Compare models
+					</Link>
 				</div>
 			</header>
-			{free || scenario ? (
+			{free || compare || scenario ? (
 				<Experiment
-					key={free ? "free" : scenario?.id}
+					key={compare ? "compare" : free ? "free" : scenario?.id}
+					compare={compare}
 					scenario={free ? undefined : scenario}
 					records={records}
 					onRecord={(r) => setRecords((prev) => [r, ...prev])}
@@ -69,10 +83,12 @@ export function Playground() {
 }
 
 function Experiment({
+	compare,
 	scenario,
 	records,
 	onRecord,
 }: {
+	compare: boolean;
 	scenario?: Scenario;
 	records: RequestRecord[];
 	onRecord: (r: RequestRecord) => void;
@@ -202,6 +218,19 @@ function Experiment({
 			setLoading(false);
 		}
 	}
+
+	if (compare)
+		return bootError ? (
+			<p role="alert">{bootError}</p>
+		) : config ? (
+			<ModelComparison
+				models={models}
+				config={config}
+				initialScenario={scenario}
+			/>
+		) : (
+			<p role="status">Loading models…</p>
+		);
 
 	return (
 		<>
