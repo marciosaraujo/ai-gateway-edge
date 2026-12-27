@@ -487,3 +487,86 @@ a.ghost:hover {
 		font-size: 1.9rem;
 	}
 }
+.playground .chip[aria-current],
+.lab-card:hover,
+.lab-card:focus-visible {
+	border-color: var(--accent);
+	background: var(--bg-elev-2);
+	color: var(--text);
+}
+.lab-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem;
+	color: var(--text-dim);
+	margin-bottom: 1rem;
+}
+.lab-filters .field {
+	margin: 0;
+	min-width: 0;
+	max-width: 100%;
+}
+.lab-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+	gap: 1rem;
+}
+.lab-card,
+.lab-guide {
+	background: var(--bg-elev);
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	padding: 1.25rem;
+	color: var(--text);
+}
+.lab-card {
+	display: flex;
+	flex-direction: column;
+}
+.lab-card small,
+.lab-guide small,
+.lab-card strong,
+.lab-help summary {
+	color: var(--accent);
+}
+.lab-card h2,
+.lab-guide h2 {
+	font-size: 1.2rem;
+	margin: 0.6rem 0 0;
+}
+.lab-card p,
+.lab-guide p {
+	margin: 0.4rem 0 1rem;
+	color: var(--text-dim);
+}
+.lab-card span {
+	margin-top: auto;
+	font-size: 0.84rem;
+}
+.lab-card strong {
+	margin-top: 0.75rem;
+	font-size: 0.9rem;
+}
+.lab-guide,
+.lab-help {
+	margin-bottom: 1rem;
+}
+.lab-guide ol {
+	padding-left: 1.25rem;
+	margin: 0;
+	font-size: 0.94rem;
+}
+.lab-help {
+	font-size: 0.9rem;
+}
+.lab-help summary {
+	cursor: pointer;
+}
+.playground .field select {
+	max-width: 100%;
+}
+.playground .chip {
+	border: 1px solid var(--border);
+	border-radius: 8px;
+}

@@ -75,6 +75,7 @@ describe("App", () => {
 		expect(
 			screen.getByRole("heading", { level: 1, name: "Playground" }),
 		).toBeInTheDocument();
+		fireEvent.click(screen.getByText("Free playground"));
 		await waitFor(() =>
 			expect(globalThis.fetch).toHaveBeenCalledWith(
 				"/api/models",
