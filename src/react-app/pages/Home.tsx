@@ -14,56 +14,51 @@ export function Home() {
 					<Link to="/agent" className="primary">
 						Watch it investigate
 					</Link>
-					<Link to="/architecture" className="ghost">
-						How it works
+					<Link to="/playground" className="ghost">
+						Try the playground
 					</Link>
 				</div>
 			</section>
 
-			<section className="cards">
+			<section className="cards" aria-label="Explore AI Gateway Edge">
 				<article className="card">
-					<h2>Tool calling, no framework</h2>
+					<h2>SRE Agent</h2>
 					<p>
-						The agent loop is plain TypeScript: read-only tools, checked
-						arguments and at most 8 steps. Every step is on screen.
+						Follow a simulated outage as the agent reads telemetry, checks its
+						evidence and asks for approval before simulating a fix.
 					</p>
+					<Link to="/agent">Open the SRE Agent →</Link>
 				</article>
 				<article className="card">
-					<h2>Checked evidence</h2>
+					<h2>AI Playground</h2>
 					<p>
-						The agent must quote what it read. A quote that is not in the tool
-						output is rejected and the agent has to try again.
+						Try 15 guided SRE scenarios or bring a prompt. Compare answers,
+						latency and cost across two model settings.
 					</p>
+					<Link to="/playground?scenario=log-analysis">
+						Try guided log analysis →
+					</Link>
 				</article>
-				<article className="card">
-					<h2>Cost under control</h2>
-					<p>
-						Every call reserves its worst-case cost against a daily cap before
-						it leaves the gateway. If a model is down, another takes over.
-					</p>
-				</article>
+				{evals.runs.length > 0 && (
+					<article className="card">
+						<h2>Model Evals</h2>
+						<p>
+							See how models performed on incidents with known root causes,
+							including evidence quality and cost per incident.
+						</p>
+						<Link to="/evals">Explore model benchmarks →</Link>
+					</article>
+				)}
 			</section>
 
 			<section className="stack">
-				<h2>Look closer</h2>
+				<h2>How it works</h2>
 				<p>
-					{evals.runs.length > 0 && (
-						<>
-							<Link to="/evals">Evals</Link> compare models on incidents with a
-							known cause.{" "}
-						</>
-					)}
-					The <Link to="/playground">Playground</Link> sends any prompt and
-					shows tokens and cost. The{" "}
-					<a
-						href="https://github.com/marciosaraujo/ai-gateway-edge"
-						target="_blank"
-						rel="noreferrer"
-					>
-						source code
-					</a>{" "}
-					is public.
+					The gateway validates every request, reserves room in the daily budget
+					and streams the model response. The agent adds read-only tools and
+					evidence checks.
 				</p>
+				<Link to="/architecture">Explore the architecture →</Link>
 			</section>
 
 			<section className="stack">

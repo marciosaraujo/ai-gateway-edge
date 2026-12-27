@@ -29,6 +29,32 @@ The incidents are simulated. The model calls, costs and guardrails are real.
 - **Honest model reporting.** Google reroutes some retired model ids to newer
   models. The UI shows the version the provider reports, not the one requested.
 
+## Try the Playground
+
+Open the [guided catalog](https://ai-gateway-edge.marcioaraujo.workers.dev/playground)
+and choose from 15 scenarios across incident response, observability, DevOps,
+AI safety, and prompt engineering and FinOps.
+
+1. Start with [Log analysis](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?scenario=log-analysis)
+   and review or edit the sample logs and system prompt.
+2. Choose a model and thinking level, then select **Send to gateway**.
+3. Check the answer against **What to look for** and review the model version,
+   latency, tokens, and cost. The checklist is for self-review.
+4. Open [Compare models](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?mode=compare&scenario=log-analysis)
+   to run the same prompt with two settings. Change one setting and compare the
+   answers, observed costs, and token counts side by side.
+
+Try [Root cause analysis](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?scenario=root-cause-analysis)
+to weigh competing explanations, or [Thinking vs. cost](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?scenario=thinking-vs-cost)
+to explore how reasoning effort affects usage. Use the
+[free playground](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?mode=free)
+for a custom prompt with synthetic data. Submitting a prompt makes a real model
+call against the shared daily budget.
+
+Expand **Under the hood** to follow the request lifecycle, from input validation
+through streaming and budget settlement. Open **Request details** after a
+successful run to see the request ID and model selected by the gateway.
+
 ## How the agent works
 
 ```

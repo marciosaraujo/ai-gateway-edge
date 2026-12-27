@@ -669,3 +669,26 @@ a.ghost:hover {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+.home .cards .card {
+	display: flex;
+	flex-direction: column;
+}
+
+.home .card a {
+	align-self: flex-start;
+	margin-top: auto;
+	padding-top: 0.75rem;
+}
+
+.gateway-flow ol {
+	margin-bottom: 0.75rem;
+}
+
+.gateway-flow li + li {
+	margin-top: 0.35rem;
+}
+
+.lab-request {
+	margin-top: 1rem;
+}

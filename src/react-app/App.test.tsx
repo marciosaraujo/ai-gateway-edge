@@ -62,6 +62,23 @@ describe("App", () => {
 		).toBeInTheDocument();
 	});
 
+	it("highlights the agent, guided Playground, and evals on Home", () => {
+		window.history.replaceState({}, "", "/");
+		render(<App />);
+		const experiences = within(
+			screen.getByRole("region", { name: "Explore AI Gateway Edge" }),
+		);
+		expect(
+			experiences.getByRole("link", { name: /SRE Agent/ }),
+		).toHaveAttribute("href", "/agent");
+		expect(
+			experiences.getByRole("link", { name: /guided log analysis/ }),
+		).toHaveAttribute("href", "/playground?scenario=log-analysis");
+		expect(
+			experiences.getByRole("link", { name: /model benchmarks/ }),
+		).toHaveAttribute("href", "/evals");
+	});
+
 	it("shows the global navigation", () => {
 		render(<App />);
 		const nav = within(screen.getByRole("navigation"));

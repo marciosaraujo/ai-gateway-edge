@@ -105,6 +105,9 @@ it("streams, records served model and restores the submitted settings without ru
 	await screen.findByText("What to look for");
 	expect(screen.getAllByText("backup-v2").length).toBeGreaterThan(0);
 	expect(screen.getByText(/fell back/)).toBeInTheDocument();
+	fireEvent.click(screen.getByText("Request details"));
+	expect(screen.getByText("id")).toBeVisible();
+	expect(screen.getByText("Requested model")).toBeVisible();
 	fireEvent.click(screen.getByText("Copy response"));
 	await screen.findByText("Copied");
 	expect(writeText).toHaveBeenCalledWith("Trace A");

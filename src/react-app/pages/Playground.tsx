@@ -1,3 +1,4 @@
+import { GatewayFlow } from "../components/GatewayFlow";
 import { ModelComparison } from "../components/ModelComparison";
 import { Link, useSearchParams } from "react-router-dom";
 import { scenarios, type Scenario } from "../data/playground";
@@ -62,6 +63,7 @@ export function Playground() {
 					</Link>
 				</div>
 			</header>
+			<GatewayFlow />
 			{free || compare || scenario ? (
 				<Experiment
 					key={compare ? "compare" : free ? "free" : scenario?.id}
@@ -105,6 +107,7 @@ function Experiment({
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [text, setText] = useState("");
+	const [requestId, setRequestId] = useState("");
 	const [data, setData] = useState<ChatData | null>(null);
 
 	const [last, setLast] = useState<ChatRequest | null>(null);
@@ -153,6 +156,7 @@ function Experiment({
 		setError(null);
 		setText("");
 		setData(null);
+		setRequestId("");
 		revealOutput(panel.current);
 
 		const record = (r: Partial<RequestRecord>) =>
@@ -180,6 +184,7 @@ function Experiment({
 					finished = true;
 					setText(e.data.text);
 					setData(e.data);
+					setRequestId(e.requestId);
 					record({
 						requestId: e.requestId,
 						model: e.data.servedBy,
@@ -279,6 +284,8 @@ function Experiment({
 						error={error}
 						text={text}
 						data={data}
+						requestId={requestId}
+						requestedModel={last?.model}
 						scenario={scenario}
 						thinking={last?.thinking}
 						onRestore={restore}
