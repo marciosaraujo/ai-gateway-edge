@@ -30,5 +30,7 @@ export function addSpend(
 	amount: number,
 	limit?: number,
 ): Promise<boolean> {
-	return env.BUDGET.getByName("global").add(amount, limit);
+	// A binding by Worker name omits the RPC class from the generated namespace.
+	const budgets = env.BUDGET as DurableObjectNamespace<DailyBudget>;
+	return budgets.getByName("global").add(amount, limit);
 }

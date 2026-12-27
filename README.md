@@ -119,7 +119,7 @@ file has a run. A case passes only if both the root cause and the service match.
 | `src/react-app/pages/` | Home, Agent, Evals, Playground, Architecture.               |
 | `src/react-app/lib/`   | API client, contract types and formatting.                  |
 | `scripts/evals.mjs`    | Eval runner.                                                |
-| `wrangler.json`        | Worker config: assets, budget and its Durable Object.       |
+| `cloudflare.config.ts` | Worker config: assets, budget and its Durable Object.       |
 
 ## API
 
@@ -168,27 +168,25 @@ file has a run. A case passes only if both the root cause and the service match.
 | `npm test`           | Run Vitest once (`test:watch` for watch mode).    |
 | `npm run lint`       | ESLint.                                           |
 | `npm run typecheck`  | Type-check with `tsc -b` (what CI runs).          |
-| `npm run check`      | tsc + build + `wrangler deploy --dry-run`.        |
+| `npm run check`      | tsc + build + `cf deploy --prebuilt --dry-run`.   |
 | `npm run deploy`     | Build and deploy to Cloudflare Workers.           |
 | `npm run evals`      | Run the evals against a running gateway.          |
 | `npm run cf-typegen` | Regenerate the `Env` type after editing bindings. |
-
-> Note: `npm run check` uses plain `tsc` (it does not deep-check the project
-> references). For a true type-check run `npm run typecheck` (`tsc -b`), which is
-> what CI runs.
 
 ## Deploying
 
 Set the provider key as a Worker **secret** (not a committed value):
 
 ```bash
-npx wrangler secret put GOOGLE_AI_API_KEY
+npx wrangler secret put GOOGLE_AI_API_KEY --name ai-gateway-edge
 npm run deploy
 ```
 
 The first deploy also creates the Durable Object behind the daily budget. The cap
-is `DAILY_BUDGET_USD` in `wrangler.json` (default: 1 dollar per day, resets at
-00:00 UTC). Pushes to `main` are deployed by the Cloudflare Git integration.
+is `DAILY_BUDGET_USD` in `cloudflare.config.ts` (default: 1 dollar per day, resets at
+00:00 UTC). The Cloudflare Git integration should run `npm run build` and then
+`npx cf deploy --prebuilt` on pushes to `main`. Use Node 22.19 or newer.
+Run `npm run check` to validate the same build without publishing it.
 
 ## License
 

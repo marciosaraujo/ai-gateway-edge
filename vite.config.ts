@@ -3,5 +3,6 @@ import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 export default defineConfig({
+	environments: { ssr: { build: { sourcemap: true } } },
 	plugins: [react(), cloudflare()],
 });

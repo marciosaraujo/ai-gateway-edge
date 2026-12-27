@@ -29,6 +29,7 @@
 		"@types/react": "19.3.4",
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.4.0",
+		"cf": "1.4.0",
 		"eslint": "10.17.0",
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-react-hooks": "7.1.1",
@@ -47,9 +48,9 @@
 	"private": true,
 	"scripts": {
 		"build": "tsc -b && vite build",
-		"cf-typegen": "wrangler types",
-		"check": "tsc && vite build && wrangler deploy --dry-run",
-		"deploy": "npm run build && wrangler deploy",
+		"cf-typegen": "cf workers types -o worker-configuration.d.ts",
+		"check": "npm run build && cf deploy --prebuilt --dry-run",
+		"deploy": "npm run build && cf deploy --prebuilt",
 		"evals": "node scripts/evals.mjs",
 		"dev": "vite",
 		"lint": "eslint .",
@@ -63,7 +64,7 @@
 	},
 	"type": "module",
 	"engines": {
-		"node": ">=20"
+		"node": ">=22.19.0"
 	},
 	"lint-staged": {
 		"*.{ts,tsx}": [
