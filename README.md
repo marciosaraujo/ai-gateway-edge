@@ -5,6 +5,8 @@ gateway in a single [Cloudflare Worker](https://developers.cloudflare.com/worker
 It calls tools to read metrics, logs and deploys, finds the root cause, quotes its
 evidence and recommends a fix that only a person can approve.
 
+[![Home with entry points for the SRE Agent, AI Playground, and Model Evals](docs/home.jpg)](https://ai-gateway-edge.marcioaraujo.workers.dev/)
+
 **[Watch it investigate](https://ai-gateway-edge.marcioaraujo.workers.dev/agent)**
 
 ![The agent investigating a checkout incident step by step](docs/agent.gif)
@@ -43,6 +45,16 @@ AI safety, and prompt engineering and FinOps.
 4. Open [Compare models](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?mode=compare&scenario=log-analysis)
    to run the same prompt with two settings. Change one setting and compare the
    answers, observed costs, and token counts side by side.
+
+### Guided log analysis
+
+[![Log analysis scenario with editable prompts, an example response, request metrics, and a review checklist](docs/guided-playground.jpg)](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?scenario=log-analysis)
+
+### Model comparison
+
+[![Two model responses side by side with latency, tokens, and estimated costs](docs/model-comparison.jpg)](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?mode=compare&scenario=log-analysis)
+
+The Playground screenshots use simulated responses and usage figures.
 
 Try [Root cause analysis](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?scenario=root-cause-analysis)
 to weigh competing explanations, or [Thinking vs. cost](https://ai-gateway-edge.marcioaraujo.workers.dev/playground?scenario=thinking-vs-cost)
