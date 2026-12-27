@@ -1,3 +1,6 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { scenarios, type Scenario } from "../data/playground";
+import { ScenarioCatalog } from "../components/ScenarioCatalog";
 import { useEffect, useRef, useState } from "react";
 import { ChatForm } from "../components/ChatForm";
 import { RequestStats } from "../components/RequestStats";
@@ -13,20 +16,79 @@ import type {
 } from "../lib/types";
 
 export function Playground() {
+	const [params] = useSearchParams();
+	const scenario = scenarios.find((s) => s.id === params.get("scenario"));
+	const free = params.get("mode") === "free";
+	const [records, setRecords] = useState<RequestRecord[]>([]);
+	useEffect(() => {
+		window.scrollTo(0, 0);
+	}, [scenario, free]);
+	return (
+		<div className="page playground">
+			<header className="playground-head">
+				<h1>Playground</h1>
+				<p className="lede">
+					Investigate simulated incidents with real models. See what each answer
+					costs in tokens, time and dollars.
+				</p>
+				<div className="chips">
+					<Link
+						className="chip"
+						aria-current={!free ? "page" : undefined}
+						to="/playground"
+					>
+						Guided scenarios
+					</Link>
+					<Link
+						className="chip"
+						aria-current={free ? "page" : undefined}
+						to="?mode=free"
+					>
+						Free playground
+					</Link>
+				</div>
+			</header>
+			{free || scenario ? (
+				<Experiment
+					key={free ? "free" : scenario?.id}
+					scenario={free ? undefined : scenario}
+					records={records}
+					onRecord={(r) => setRecords((prev) => [r, ...prev])}
+				/>
+			) : (
+				<>
+					{params.has("scenario") && (
+						<p role="alert">Unknown scenario. Choose one below.</p>
+					)}
+					<ScenarioCatalog />
+				</>
+			)}
+		</div>
+	);
+}
+
+function Experiment({
+	scenario,
+	records,
+	onRecord,
+}: {
+	scenario?: Scenario;
+	records: RequestRecord[];
+	onRecord: (r: RequestRecord) => void;
+}) {
 	const [models, setModels] = useState<ModelInfo[]>([]);
 	const [config, setConfig] = useState<PublicConfig | null>(null);
 	const [bootError, setBootError] = useState<string | null>(null);
 
 	const [model, setModel] = useState("");
-	const [systemPrompt, setSystemPrompt] = useState("");
-	const [message, setMessage] = useState("");
+	const [systemPrompt, setSystemPrompt] = useState(scenario?.system ?? "");
+	const [message, setMessage] = useState(scenario?.message ?? "");
 	const [thinking, setThinking] = useState<ThinkingLevel>("low");
 
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [text, setText] = useState("");
 	const [data, setData] = useState<ChatData | null>(null);
-	const [records, setRecords] = useState<RequestRecord[]>([]);
 
 	const abort = useRef<AbortController | null>(null);
 	const panel = useRef<HTMLElement>(null);
@@ -61,18 +123,15 @@ export function Playground() {
 		revealOutput(panel.current);
 
 		const record = (r: Partial<RequestRecord>) =>
-			setRecords((prev) => [
-				{
-					requestId: crypto.randomUUID(),
-					model,
-					ok: false,
-					durationMs: Date.now() - started,
-					costUsd: 0,
-					at: new Date().toISOString(),
-					...r,
-				},
-				...prev,
-			]);
+			onRecord({
+				requestId: crypto.randomUUID(),
+				model,
+				ok: false,
+				durationMs: Date.now() - started,
+				costUsd: 0,
+				at: new Date().toISOString(),
+				...r,
+			});
 
 		try {
 			let finished = false;
@@ -110,15 +169,23 @@ export function Playground() {
 	}
 
 	return (
-		<div className="page playground">
-			<div className="playground-head">
-				<h1>Playground</h1>
-				<p className="lede">
-					Send a prompt through the gateway and see what it really cost: tokens,
-					dollars, latency and the model that answered.
-				</p>
-			</div>
-
+		<>
+			{scenario && (
+				<section className="lab-guide">
+					<small>
+						{scenario.category} · {scenario.difficulty}
+					</small>
+					<h2>{scenario.title}</h2>
+					<p>
+						{scenario.objective} {scenario.focus}
+					</p>
+					<ol>
+						<li>Review or edit the sample data and instructions.</li>
+						<li>Send to gateway to run the experiment.</li>
+						<li>Change one setting and compare results.</li>
+					</ol>
+				</section>
+			)}
 			{bootError && (
 				<p className="state state-error" role="alert">
 					{bootError}
@@ -152,6 +219,6 @@ export function Playground() {
 					<RequestStats records={records} />
 				</div>
 			</div>
-		</div>
+		</>
 	);
 }
