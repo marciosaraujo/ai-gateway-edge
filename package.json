@@ -13,10 +13,10 @@
 	},
 	"dependencies": {
 		"hono": "4.12.32",
-		"react": "19.2.8",
-		"react-dom": "19.2.8",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
 		"react-markdown": "^10.1.0",
-		"react-router-dom": "^7.18.2",
+		"react-router-dom": "^7.18.8",
 		"remark-gfm": "^4.0.1"
 	},
 	"devDependencies": {
@@ -26,8 +26,8 @@
 		"@testing-library/jest-dom": "^8.0.0",
 		"@testing-library/react": "^16.3.3",
 		"@types/node": "26.6.12",
-		"@types/react": "19.2.17",
-		"@types/react-dom": "19.2.3",
+		"@types/react": "19.3.4",
+		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.4.0",
 		"eslint": "10.17.0",
 		"eslint-config-prettier": "^10.2.0",
